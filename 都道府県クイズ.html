@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>都道府県クイズ</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background-color: #0d0d0d;
+      color: #e0e0e0;
+      font-family: 'Noto Sans JP', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 30%, rgba(60,20,100,0.35) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 70%, rgba(10,50,90,0.35) 0%, transparent 55%);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 640px;
+      padding: 24px 16px;
+    }
+
+    /* ===== スタート画面 ===== */
+    #start-screen {
+      text-align: center;
+      animation: fadeIn .6s ease;
+    }
+
+    .logo { font-size: 56px; margin-bottom: 16px; }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #c8a8ff, #7ec8e3);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #888;
+      letter-spacing: 2px;
+      margin-bottom: 40px;
+    }
+
+    .info-box {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 32px;
+      text-align: left;
+    }
+
+    .info-box li {
+      list-style: none;
+      padding: 6px 0;
+      font-size: 14px;
+      color: #bbb;
+    }
+
+    .info-box li::before { content: '✦ '; color: #8a6fc4; }
+
+    /* ===== ボタン共通 ===== */
+    .btn-primary {
+      display: inline-block;
+      padding: 14px 48px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-weight: 700;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, #6c3fc5, #1a6fae);
+      color: #fff;
+      transition: transform .2s, box-shadow .2s;
+      box-shadow: 0 4px 24px rgba(108,63,197,0.4);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(108,63,197,0.6);
+    }
+
+    /* ===== クイズ画面 ===== */
+    #quiz-screen { display: none; animation: fadeIn .5s ease; }
+
+    /* 進捗バー */
+    .progress-bar {
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6c3fc5, #7ec8e3);
+      border-radius: 2px;
+      transition: width .4s ease;
+    }
+
+    .progress-text {
+      font-size: 12px;
+      color: #666;
+      letter-spacing: 2px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 問題カード */
+    .question-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 32px 28px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(10px);
+    }
+
+    .question-category {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: #8a6fc4;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .question-text {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.7;
+      color: #f0f0f0;
+    }
+
+    /* 選択肢 */
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .choice-btn {
+      padding: 16px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05);
+      color: #ddd;
+      font-size: 15px;
+      font-family: 'Noto Sans JP', sans-serif;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, transform .15s;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: rgba(108,63,197,0.6);
+      background: rgba(108,63,197,0.15);
+      transform: translateY(-2px);
+    }
+
+    /* 正解・不正解 */
+    .choice-btn.correct {
+      border-color: #4caf93;
+      background: rgba(76,175,147,0.2);
+      color: #7fffd4;
+      animation: correctPop .4s ease;
+    }
+
+    .choice-btn.wrong {
+      border-color: #e05c5c;
+      background: rgba(224,92,92,0.2);
+      color: #ff9090;
+      animation: wrongShake .4s ease;
+    }
+
+    .choice-btn.reveal {
+      border-color: #4caf93;
+      background: rgba(76,175,147,0.1);
+      color: #7fffd4;
+    }
+
+    .choice-btn:disabled { cursor: default; }
+
+    @keyframes correctPop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes wrongShake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-6px); }
+      60%     { transform: translateX(6px); }
+    }
+
+    /* フィードバックバナー */
+    .feedback {
+      display: none;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 14px;
+      margin-bottom: 16px;
+      animation: fadeIn .3s ease;
+    }
+
+    .feedback.show { display: flex; align-items: center; gap: 10px; }
+    .feedback.correct-fb { background: rgba(76,175,147,0.15); border: 1px solid rgba(76,175,147,0.4); color: #7fffd4; }
+    .feedback.wrong-fb   { background: rgba(224,92,92,0.15); border: 1px solid rgba(224,92,92,0.4); color: #ff9090; }
+
+    .feedback-icon { font-size: 22px; }
+
+    /* 次へボタン */
+    #next-btn {
+      display: none;
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #6c3fc5, #1a6fae);
+      color: #fff;
+      font-size: 15px;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-weight: 700;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+    }
+
+    #next-btn:hover { opacity: .85; transform: translateY(-1px); }
+    #next-btn.show  { display: block; animation: fadeIn .3s ease; }
+
+    /* ===== 結果画面 ===== */
+    #result-screen {
+      display: none;
+      text-align: center;
+      animation: fadeIn .6s ease;
+    }
+
+    .result-emoji { font-size: 72px; margin-bottom: 16px; display: block; }
+
+    .score-ring {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: conic-gradient(#6c3fc5 var(--pct), rgba(255,255,255,0.08) var(--pct));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 32px;
+      position: relative;
+    }
+
+    .score-ring::before {
+      content: '';
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: #0d0d0d;
+    }
+
+    .score-inner {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+    }
+
+    .score-num {
+      font-size: 40px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #c8a8ff, #7ec8e3);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .score-label { font-size: 12px; color: #777; letter-spacing: 1px; }
+
+    .result-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #f0f0f0;
+    }
+
+    .result-comment { font-size: 14px; color: #999; margin-bottom: 32px; line-height: 1.7; }
+
+    /* 回答まとめ */
+    .summary {
+      text-align: left;
+      margin-bottom: 32px;
+    }
+
+    .summary-title {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: #8a6fc4;
+      margin-bottom: 12px;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 13px;
+    }
+
+    .summary-icon { font-size: 16px; flex-shrink: 0; margin-top: 2px; }
+    .summary-q    { color: #bbb; margin-bottom: 2px; }
+    .summary-a    { color: #888; font-size: 12px; }
+    .summary-a span { color: #7fffd4; }
+
+    /* ===== 共通アニメ ===== */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ===== スタート画面 ===== -->
+  <div id="start-screen">
+    <div class="logo">🗾</div>
+    <h1>都道府県クイズ</h1>
+    <p class="subtitle">JAPAN PREFECTURE QUIZ</p>
+    <div class="info-box">
+      <ul>
+        <li>全10問・4択形式</li>
+        <li>都道府県の地理・文化・特産品に関する問題</li>
+        <li>正解・不正解がアニメーションで表示</li>
+        <li>最後にスコアと解説を確認できます</li>
+      </ul>
+    </div>
+    <button class="btn-primary" onclick="startQuiz()">スタート ▶</button>
+  </div>
+
+  <!-- ===== クイズ画面 ===== -->
+  <div id="quiz-screen">
+    <div class="progress-text">
+      <span id="q-count">問題 1 / 10</span>
+      <span id="q-score">スコア: 0</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <div class="question-card">
+      <p class="question-category" id="q-category">地理</p>
+      <p class="question-text" id="q-text"></p>
+    </div>
+
+    <div class="choices" id="choices"></div>
+
+    <div class="feedback" id="feedback">
+      <span class="feedback-icon" id="fb-icon"></span>
+      <span id="fb-text"></span>
+    </div>
+
+    <button id="next-btn" onclick="nextQuestion()">次の問題へ →</button>
+  </div>
+
+  <!-- ===== 結果画面 ===== -->
+  <div id="result-screen">
+    <span class="result-emoji" id="result-emoji"></span>
+    <div class="score-ring" id="score-ring">
+      <div class="score-inner">
+        <div class="score-num" id="score-num"></div>
+        <div class="score-label">/ 10問</div>
+      </div>
+    </div>
+    <h2 class="result-title" id="result-title"></h2>
+    <p class="result-comment" id="result-comment"></p>
+
+    <div class="summary">
+      <p class="summary-title">ANSWER REVIEW &nbsp;/&nbsp; 回答まとめ</p>
+      <div id="summary-list"></div>
+    </div>
+
+    <button class="btn-primary" onclick="resetQuiz()">もう一度挑戦 ↺</button>
+  </div>
+
+</div>
+
+<script>
+  const ALL_QUESTIONS = [
+    {
+      category: '地理',
+      text: '日本で最も面積が大きい都道府県はどこですか？',
+      choices: ['岩手県', '北海道', '長野県', '新潟県'],
+      answer: 1,
+      explanation: '北海道の面積は約83,424km²で日本最大です。'
+    },
+    {
+      category: '文化',
+      text: '富士山が属する都道府県は次のうちどれですか？（山頂部分）',
+      choices: ['神奈川県', '長野県', '山梨県', '静岡県'],
+      answer: 2,
+      explanation: '富士山の山頂は山梨県と静岡県にまたがりますが、山頂の大部分（剣ヶ峰など）は山梨県側です。'
+    },
+    {
+      category: '特産品',
+      text: 'ズワイガニの漁獲で有名な「松葉ガニ」のブランドがある都道府県は？',
+      choices: ['北海道', '兵庫県', '鳥取県', '石川県'],
+      answer: 2,
+      explanation: '鳥取県産のズワイガニは「松葉ガニ」として全国的に有名です。'
+    },
+    {
+      category: '歴史',
+      text: '江戸時代、参勤交代の制度を整えた将軍は誰ですか？その将軍が生まれた現在の都市はどこ？',
+      choices: ['江戸（東京）', '京都', '駿府（静岡）', '名古屋'],
+      answer: 2,
+      explanation: '徳川家光が参勤交代を制度化しました。徳川家康は駿府（現・静岡市）で生涯を過ごし晩年を迎えました。'
+    },
+    {
+      category: '地理',
+      text: '日本で最も人口が少ない都道府県はどこですか？',
+      choices: ['島根県', '鳥取県', '高知県', '徳島県'],
+      answer: 1,
+      explanation: '鳥取県は全都道府県の中で最も人口が少なく、約55万人です。'
+    },
+    {
+      category: '特産品',
+      text: '「きりたんぽ鍋」の発祥地として知られる都道府県は？',
+      choices: ['山形県', '岩手県', '秋田県', '青森県'],
+      answer: 2,
+      explanation: 'きりたんぽは秋田県の郷土料理で、比内地鶏のスープで食べる鍋が有名です。'
+    },
+    {
+      category: '地理',
+      text: '沖縄県の県庁所在地はどこですか？',
+      choices: ['石垣市', '名護市', '那覇市', '宜野湾市'],
+      answer: 2,
+      explanation: '沖縄県の県庁所在地は那覇市です。'
+    },
+    {
+      category: '文化',
+      text: '「阿波踊り」で有名な都道府県はどこですか？',
+      choices: ['高知県', '愛媛県', '香川県', '徳島県'],
+      answer: 3,
+      explanation: '阿波踊りは徳島県を代表する盆踊りで、毎年8月に大規模な祭りが開催されます。'
+    },
+    {
+      category: '地理',
+      text: '日本で最も南に位置する都道府県はどこですか？',
+      choices: ['鹿児島県', '沖縄県', '宮崎県', '長崎県'],
+      answer: 1,
+      explanation: '沖縄県は日本最南端の都道府県で、沖ノ鳥島を除く有人島の最南端は波照間島です。'
+    },
+    {
+      category: '特産品',
+      text: '「讃岐うどん」の産地として有名な都道府県はどこですか？',
+      choices: ['愛媛県', '高知県', '香川県', '徳島県'],
+      answer: 2,
+      explanation: '香川県は「うどん県」とも呼ばれ、讃岐うどんの本場として全国に知られています。'
+    }
+  ];
+
+  let questions = [];
+  let currentIndex = 0;
+  let score = 0;
+  let answered = false;
+  let userAnswers = [];
+
+  function startQuiz() {
+    questions = [...ALL_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10);
+    currentIndex = 0;
+    score = 0;
+    userAnswers = [];
+    answered = false;
+
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'block';
+
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    answered = false;
+    const q = questions[currentIndex];
+
+    document.getElementById('q-count').textContent = `問題 ${currentIndex + 1} / 10`;
+    document.getElementById('q-score').textContent = `スコア: ${score}`;
+    document.getElementById('progress-fill').style.width = `${(currentIndex / 10) * 100}%`;
+    document.getElementById('q-category').textContent = q.category;
+    document.getElementById('q-text').textContent = q.text;
+
+    // 選択肢をシャッフル
+    const indices = [0, 1, 2, 3];
+    const shuffled = indices.sort(() => Math.random() - 0.5);
+    const correctLabel = shuffled.indexOf(q.answer);
+
+    const choicesEl = document.getElementById('choices');
+    choicesEl.innerHTML = '';
+    shuffled.forEach((origIdx, btnIdx) => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = q.choices[origIdx];
+      btn.dataset.orig = origIdx;
+      btn.dataset.btnIdx = btnIdx;
+      btn.onclick = () => selectAnswer(btn, origIdx, q.answer, shuffled, q.explanation);
+      choicesEl.appendChild(btn);
+    });
+
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback';
+    fb.style.display = 'none';
+    document.getElementById('next-btn').className = 'btn-primary'; // reset
+    document.getElementById('next-btn').style.display = 'none';
+
+    // quiz-screen をフェードイン
+    document.getElementById('quiz-screen').style.animation = 'none';
+    void document.getElementById('quiz-screen').offsetWidth;
+    document.getElementById('quiz-screen').style.animation = 'fadeIn .4s ease';
+  }
+
+  function selectAnswer(selectedBtn, origIdx, correctIdx, shuffled, explanation) {
+    if (answered) return;
+    answered = true;
+
+    const buttons = document.querySelectorAll('.choice-btn');
+    buttons.forEach(btn => btn.disabled = true);
+
+    const isCorrect = origIdx === correctIdx;
+
+    if (isCorrect) {
+      selectedBtn.classList.add('correct');
+      score++;
+    } else {
+      selectedBtn.classList.add('wrong');
+      // 正解ボタンを表示
+      buttons.forEach(btn => {
+        if (parseInt(btn.dataset.orig) === correctIdx) {
+          btn.classList.add('reveal');
+        }
+      });
+    }
+
+    // フィードバック表示
+    const fb = document.getElementById('feedback');
+    const fbIcon = document.getElementById('fb-icon');
+    const fbText = document.getElementById('fb-text');
+
+    if (isCorrect) {
+      fb.className = 'feedback show correct-fb';
+      fbIcon.textContent = '🎉';
+      fbText.textContent = `正解！ ${explanation}`;
+    } else {
+      fb.className = 'feedback show wrong-fb';
+      fbIcon.textContent = '❌';
+      const correctText = questions[currentIndex].choices[correctIdx];
+      fbText.textContent = `不正解。正解は「${correctText}」。${explanation}`;
+    }
+
+    userAnswers.push({
+      question: questions[currentIndex].text,
+      userChoice: questions[currentIndex].choices[origIdx],
+      correct: isCorrect,
+      correctAnswer: questions[currentIndex].choices[correctIdx]
+    });
+
+    document.getElementById('q-score').textContent = `スコア: ${score}`;
+
+    const nextBtn = document.getElementById('next-btn');
+    nextBtn.textContent = currentIndex < 9 ? '次の問題へ →' : '結果を見る 🏁';
+    nextBtn.className = 'btn-primary show';
+    nextBtn.style.display = 'block';
+  }
+
+  function nextQuestion() {
+    currentIndex++;
+    if (currentIndex >= 10) {
+      showResult();
+    } else {
+      loadQuestion();
+    }
+  }
+
+  function showResult() {
+    document.getElementById('quiz-screen').style.display = 'none';
+    const rs = document.getElementById('result-screen');
+    rs.style.display = 'block';
+
+    const pct = Math.round((score / 10) * 100);
+    document.getElementById('score-ring').style.setProperty('--pct', `${pct}%`);
+    document.getElementById('score-num').textContent = score;
+
+    let emoji, title, comment;
+    if (score === 10) {
+      emoji = '🏆'; title = '満点！完璧です！';
+      comment = '都道府県の知識は完璧です！\n日本地理マスターの称号を授けます。';
+    } else if (score >= 8) {
+      emoji = '🌟'; title = 'すばらしい！';
+      comment = '高得点です！日本の地理についてよく知っていますね。';
+    } else if (score >= 6) {
+      emoji = '👍'; title = 'なかなかです！';
+      comment = 'まずまずの結果です。あと少しで上級者の仲間入り！';
+    } else if (score >= 4) {
+      emoji = '📚'; title = 'もう少し！';
+      comment = '半分は正解できました。復習してまた挑戦してみましょう！';
+    } else {
+      emoji = '🗾'; title = 'これから覚えよう！';
+      comment = '都道府県を学ぶいいきっかけになりましたね。\nもう一度チャレンジ！';
+    }
+
+    document.getElementById('result-emoji').textContent = emoji;
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-comment').textContent = comment;
+
+    // 回答まとめ
+    const list = document.getElementById('summary-list');
+    list.innerHTML = '';
+    userAnswers.forEach((a, i) => {
+      const div = document.createElement('div');
+      div.className = 'summary-item';
+      div.innerHTML = `
+        <span class="summary-icon">${a.correct ? '✅' : '❌'}</span>
+        <div>
+          <div class="summary-q">Q${i + 1}. ${a.question}</div>
+          <div class="summary-a">
+            あなたの回答: ${a.userChoice}
+            ${!a.correct ? `　正解: <span>${a.correctAnswer}</span>` : ''}
+          </div>
+        </div>`;
+      list.appendChild(div);
+    });
+
+    // 進捗バーを100%に
+    document.getElementById('progress-fill').style.width = '100%';
+  }
+
+  function resetQuiz() {
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('start-screen').style.display = 'block';
+  }
+</script>
+</body>
+</html>
